@@ -1,0 +1,7 @@
+﻿__pycache__/
+*.pyc
+build/
+*.class
+*.log
+.claude/settings.local.json
+.vscode/

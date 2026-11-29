@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Launcher for the ETL tool (run inside WSL / Linux).
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$DIR/scripts/env.sh"
+cd "$DIR" && exec "$NASA_ETL_HOME/venv/bin/python" main.py "$@"

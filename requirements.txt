@@ -1,0 +1,5 @@
+pymongo>=4.8
+psycopg[binary]>=3.2
+PyHive>=0.7.0
+thrift>=0.16
+pure-sasl>=0.6

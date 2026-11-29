@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Launcher for the web interface (run inside WSL / Linux), then open http://localhost:8000
+#   ./nasa-web [--port 8000]
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$DIR/scripts/env.sh"
+cd "$DIR" && exec "$NASA_ETL_HOME/venv/bin/python" webui/server.py "$@"

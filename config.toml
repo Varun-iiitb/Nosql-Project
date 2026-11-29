@@ -1,0 +1,51 @@
+# Configuration of the NASA log ETL tool.
+# "~" and $NASA_ETL_HOME are expanded.  Command-line options override these.
+
+[input]
+# The two official files, decompressed by scripts/setup_wsl.sh. Read in this order.
+files = [
+  "$NASA_ETL_HOME/data/NASA_access_log_Jul95",
+  "$NASA_ETL_HOME/data/NASA_access_log_Aug95",
+]
+
+[run]
+# number of input log records per batch (use the same value for every pipeline
+# within one experiment)
+batch_size = 100000
+# also evaluate the 3 queries separately for every batch (result_scope = BATCH)
+per_batch_results = true
+
+[postgres]
+# libpq connection string (peer authentication inside WSL by default)
+dsn = "dbname=nasa_logs_etl"
+
+[mongodb]
+uri = "mongodb://localhost:27017"
+database = "nasa_etl"
+# documents per insert_many() call when loading a batch into MongoDB
+insert_chunk = 20000
+
+[hive]
+host = "localhost"
+port = 10000
+database = "nasa_etl"
+# where the controller stages each batch for Hive (one partition directory per batch)
+staging_dir = "$NASA_ETL_HOME/hive/staging"
+
+[pig]
+pig_home = "$NASA_ETL_HOME/opt/pig"
+# staged batches, parsed records (BinStorage), query outputs, rendered scripts, logs
+work_dir = "$NASA_ETL_HOME/pig"
+heap = "2g"
+# parallel map / reduce tasks of Hadoop's local job runner (same as the Hive pipeline)
+local_map_tasks = 4
+local_reduce_tasks = 4
+
+[mapreduce]
+# staged batches, parsed records (SequenceFile), query outputs, logs
+work_dir = "$NASA_ETL_HOME/mapreduce"
+heap = "2g"
+local_map_tasks = 4
+local_reduce_tasks = 4
+# reduce tasks per job (the top-N job of Q2 always uses 1)
+reducers = 4

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NASA Log ETL</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div>
+      <div class="brand-title">NASA Log ETL</div>
+      <div class="brand-sub">Multi-pipeline ETL &amp; reporting · DAS 839</div>
+    </div>
+  </div>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#run" data-tab="run">New run</a>
+    <a href="#results" data-tab="results">Results</a>
+    <a href="#compare" data-tab="compare">Compare</a>
+    <a href="#runs" data-tab="runs">Run history</a>
+    <a href="#engines" data-tab="engines">Engines</a>
+  </nav>
+  <div class="topbar-right">
+    <span id="engine-pills" class="engine-pills" aria-live="polite"></span>
+    <button id="theme-toggle" class="icon-btn" type="button" title="Switch light / dark theme" aria-label="Switch theme">◐</button>
+  </div>
+</header>
+
+<main>
+  <!-- ======================= NEW RUN ======================= -->
+  <section id="tab-run" class="tab" hidden>
+    <div class="page-head">
+      <h1>New ETL run</h1>
+      <p class="muted">Choose one execution pipeline, the batch size and the queries. The run reads the
+        official NASA logs, processes them in the selected engine and loads the results into PostgreSQL.</p>
+    </div>
+
+    <form id="run-form" class="run-form" autocomplete="off">
+      <div class="step">
+        <div class="step-head"><span class="step-no">1</span><h2>Execution pipeline</h2></div>
+        <div id="pipeline-cards" class="card-grid four" role="radiogroup" aria-label="Pipeline"></div>
+        <div id="pipeline-note" class="note" hidden></div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><span class="step-no">2</span><h2>Batch size</h2></div>
+        <div class="batch-row">
+          <label class="field">
+            <span>Records per batch</span>
+            <input id="batch-size" type="number" min="1" step="1" inputmode="numeric" required>
+          </label>
+          <div class="chips" id="batch-presets" aria-label="Presets"></div>
+        </div>
+        <p id="batch-hint" class="muted small"></p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><span class="step-no">3</span><h2>Queries</h2>
+          <button type="button" id="queries-all" class="link-btn">Select all</button></div>
+        <div id="query-cards" class="card-grid three"></div>
+        <label class="check-inline">
+          <input id="per-batch" type="checkbox">
+          <span>Also store the results separately for every batch (<code>BATCH</code> scope)</span>
+        </label>
+      </div>
+
+      <div class="step summary-step">
+        <div class="input-info">
+          <div class="muted small">Input (official NASA HTTP logs, only decompressed)</div>
+          <div id="input-files" class="mono small"></div>
+        </div>
+        <div class="actions">
+          <span id="run-form-error" class="form-error" role="alert"></span>
+          <button id="start-run" class="btn primary" type="submit">Start run</button>
+        </div>
+      </div>
+    </form>
+
+    <div id="live" class="live panel" hidden>
+      <div class="live-head">
+        <div>
+          <div class="eyebrow" id="live-eyebrow">Run in progress</div>
+          <h2 id="live-title"></h2>
+          <div class="muted small mono" id="live-runid"></div>
+        </div>
+        <div class="live-right">
+          <span id="live-status" class="status-pill"></span>
+          <span id="live-elapsed" class="elapsed"></span>
+          <button id="live-cancel" class="btn danger" type="button">Cancel</button>
+        </div>
+      </div>
+      <ol class="stepper" id="live-stepper">
+        <li data-phase="prepare">Prepare engine</li>
+        <li data-phase="ingest">Load &amp; transform batches</li>
+        <li data-phase="queries">Run queries</li>
+        <li data-phase="load">Write to PostgreSQL</li>
+        <li data-phase="done">Done</li>
+      </ol>
+      <div class="progress-wrap">
+        <div class="progress-label"><span id="live-progress-text"></span><span id="live-records" class="muted"></span></div>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="live-bar"></div></div>
+      </div>
+      <div class="live-grid">
+        <div>
+          <h3>Time per batch</h3>
+          <div id="live-batch-chart" class="chart" aria-label="Seconds per batch"></div>
+        </div>
+        <div>
+          <h3>Queries</h3>
+          <table class="data compact"><thead><tr><th>Query</th><th>Scope</th><th class="num">Rows</th><th class="num">Time (s)</th></tr></thead>
+            <tbody id="live-queries"></tbody></table>
+        </div>
+      </div>
+      <details class="log" open>
+        <summary>Console output</summary>
+        <pre id="live-log" class="console"></pre>
+      </details>
+      <div id="live-done" class="live-done" hidden>
+        <button id="live-open" class="btn primary" type="button">Open results</button>
+        <button id="live-verify" class="btn" type="button">Run reference check</button>
+        <button id="live-again" class="btn ghost" type="button">New run</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= RESULTS ======================= -->
+  <section id="tab-results" class="tab" hidden>
+    <div class="page-head row">
+      <div>
+        <h1>Results</h1>
+        <p class="muted">Read from PostgreSQL: the stored query results and the execution metadata of a run.</p>
+      </div>
+      <label class="field inline">
+        <span>Run</span>
+        <select id="result-run"></select>
+      </label>
+    </div>
+    <div id="result-body"></div>
+  </section>
+
+  <!-- ======================= COMPARE ======================= -->
+  <section id="tab-compare" class="tab" hidden>
+    <div class="page-head">
+      <h1>Compare pipelines</h1>
+      <p class="muted">Same dataset, same batch size, same query definitions: the stored results of the
+        pipelines must be identical. Runtime is measured from reading the input until the results are committed.</p>
+    </div>
+    <div class="panel">
+      <div class="panel-head row">
+        <h2>Latest run of every pipeline</h2>
+        <label class="field inline"><span>Batch size</span><select id="cmp-batch"></select></label>
+      </div>
+      <div id="cmp-latest"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Compare two runs</h2></div>
+      <div class="cmp-pick">
+        <label class="field"><span>Run A</span><select id="cmp-a"></select></label>
+        <label class="field"><span>Run B</span><select id="cmp-b"></select></label>
+        <button id="cmp-go" class="btn primary" type="button">Compare</button>
+      </div>
+      <div id="cmp-pair"></div>
+    </div>
+  </section>
+
+  <!-- ======================= RUNS ======================= -->
+  <section id="tab-runs" class="tab" hidden>
+    <div class="page-head"><h1>Run history</h1><p class="muted">Every run stored in the <code>runs</code> table. Select a run to open its results.</p></div>
+    <div class="panel flush"><div class="table-scroll tall"><table class="data" id="runs-table"></table></div></div>
+  </section>
+
+  <!-- ======================= ENGINES ======================= -->
+  <section id="tab-engines" class="tab" hidden>
+    <div class="page-head"><h1>Engines</h1>
+      <p class="muted">MongoDB and HiveServer2 run as servers. Pig and MapReduce need no server: the tool starts
+        their JVM for each run. The machine has limited memory, so for fair timings keep only the engine under test running.</p></div>
+    <div id="engine-cards" class="card-grid three"></div>
+    <div class="panel" id="memory-panel"></div>
+    <div class="panel" id="engine-job" hidden>
+      <div class="panel-head row"><h2 id="engine-job-title"></h2><span id="engine-job-status" class="status-pill"></span></div>
+      <pre id="engine-job-log" class="console short"></pre>
+    </div>
+  </section>
+</main>
+
+<div id="verify-dialog" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="verify-title">
+  <div class="modal-box">
+    <div class="panel-head row"><h2 id="verify-title">Reference check</h2><span id="verify-status" class="status-pill"></span></div>
+    <p class="muted small">An independent Python implementation of the specification recomputes every query from the raw
+      log files and compares it with the stored results of the run.</p>
+    <pre id="verify-log" class="console"></pre>
+    <div class="actions"><button id="verify-close" class="btn" type="button">Close</button></div>
+  </div>
+</div>
+
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+<script src="/static/charts.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
